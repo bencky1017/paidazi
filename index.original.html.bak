@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打牌记账软件</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#6366f1',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        warning: '#f59e0b',
+                        info: '#3b82f6',
+                        light: '#f3f4f6',
+                        dark: '#1f2937',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+      .content-auto {
+        content-visibility: auto;
+      }
+      .transition-all-300 {
+        transition: all 0.3s ease;
+      }
+      .shadow-card {
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      }
+      .input-focus {
+        @apply focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none;
+      }
+      .btn-primary {
+        @apply bg-primary text-white px-4 py-2 rounded-md hover:bg-blue-600 transition-all-300;
+      }
+      .btn-secondary {
+        @apply bg-secondary text-white px-4 py-2 rounded-md hover:bg-indigo-600 transition-all-300;
+      }
+      .btn-danger {
+        @apply bg-danger text-white px-4 py-2 rounded-md hover:bg-red-600 transition-all-300;
+      }
+      .btn-outline {
+        @apply border border-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-100 transition-all-300;
+      }
+      .card {
+        @apply bg-white rounded-lg shadow-card p-4 mb-4;
+      }
+      .form-input {
+        @apply w-full px-3 py-2 border border-gray-300 rounded-md input-focus;
+      }
+      .form-label {
+        @apply block text-sm font-medium text-gray-700 mb-1;
+      }
+      .badge {
+        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+      }
+      .badge-success {
+        @apply bg-green-100 text-green-800;
+      }
+      .badge-danger {
+        @apply bg-red-100 text-red-800;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- 欢迎页面 -->
+        <div id="welcome-page" class="flex flex-col items-center justify-center min-h-[80vh]">
+            <div class="text-center mb-8">
+                <h1 class="text-4xl font-bold text-gray-800 mb-2">打牌记账软件</h1>
+                <p class="text-gray-600">轻松记录牌局，公平结算账目</p>
+            </div>
+
+            <div class="w-full max-w-md">
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4">创建新房间</h2>
+                    <div class="mb-4">
+                        <label for="room-name" class="form-label">房间名称</label>
+                        <input type="text" id="room-name" class="form-input" placeholder="输入房间名称">
+                    </div>
+                    <button id="create-room-btn" class="btn-primary w-full">创建房间</button>
+                </div>
+
+                <div class="card mt-4">
+                    <h2 class="text-xl font-semibold mb-4">加入房间</h2>
+                    <div class="mb-4">
+                        <label for="room-id" class="form-label">房间ID</label>
+                        <input type="text" id="room-id" class="form-input" placeholder="输入房间ID">
+                    </div>
+                    <button id="join-room-btn" class="btn-secondary w-full">加入房间</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 房间页面 -->
+        <div id="room-page" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800" id="room-title">房间名称</h1>
+                    <p class="text-gray-600">房间ID: <span id="room-id-display">房间ID</span></p>
+                </div>
+                <div class="flex space-x-2">
+                    <button id="settings-btn" class="btn-outline flex items-center">
+                        <i class="fa fa-cog mr-2"></i> 设置
+                    </button>
+                    <button id="exit-room-btn" class="btn-danger flex items-center">
+                        <i class="fa fa-sign-out mr-2"></i> 退出
+                    </button>
+                </div>
+            </div>
+
+            <!-- 玩家列表 -->
+            <div class="card">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">玩家列表</h2>
+                    <button id="add-player-btn" class="btn-primary flex items-center">
+                        <i class="fa fa-plus mr-2"></i> 添加玩家
+                    </button>
+                </div>
+                <div id="players-list" class="space-y-2">
+                    <!-- 玩家列表将在这里动态生成 -->
+                </div>
+            </div>
+
+            <!-- 当前游戏 -->
+            <div id="current-game" class="card mt-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">第 <span id="game-number">1</span> 局</h2>
+                    <div class="flex space-x-2">
+                        <button id="new-game-btn" class="btn-secondary flex items-center">
+                            <i class="fa fa-plus-circle mr-2"></i> 新牌局
+                        </button>
+                        <button id="restart-game-btn" class="btn-outline flex items-center">
+                            <i class="fa fa-refresh mr-2"></i> 重新开局
+                        </button>
+                    </div>
+                </div>
+
+                <div id="game-inputs" class="space-y-4">
+                    <!-- 玩家输入区域将在这里动态生成 -->
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="calculate-btn" class="btn-primary flex items-center">
+                        <i class="fa fa-calculator mr-2"></i> 计算得分
+                    </button>
+                </div>
+            </div>
+
+            <!-- 游戏记录 -->
+            <div class="card mt-4">
+                <h2 class="text-xl font-semibold mb-4">游戏记录</h2>
+                <div id="game-records" class="space-y-4">
+                    <!-- 游戏记录将在这里动态生成 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 设置页面 -->
+        <div id="settings-page"
+            class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md mx-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">房间设置</h2>
+                    <button id="close-settings-btn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+
+                <form id="settings-form">
+                    <div class="mb-4">
+                        <label for="card-value" class="form-label">单张牌价值 (元)</label>
+                        <input type="number" id="card-value" class="form-input" min="0" step="0.1" placeholder="可选">
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="free-cards" class="form-label">免费牌数</label>
+                        <input type="number" id="free-cards" class="form-input" min="0" value="0">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">特殊牌种价格 (元)</label>
+
+                        <div class="mb-2">
+                            <label for="bomb-price" class="form-label">炸弹</label>
+                            <input type="number" id="bomb-price" class="form-input" min="0" value="5">
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="spring-price" class="form-label">春天</label>
+                            <input type="number" id="spring-price" class="form-input" min="0" value="10">
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="player-count" class="form-label">玩家数量</label>
+                        <select id="player-count" class="form-input">
+                            <option value="2">2人</option>
+                            <option value="3">3人</option>
+                            <option value="4" selected>4人</option>
+                        </select>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn-primary">保存设置</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 添加玩家对话框 -->
+        <div id="add-player-dialog"
+            class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md mx-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">添加玩家</h2>
+                    <button id="close-player-dialog-btn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+
+                <form id="add-player-form">
+                    <div class="mb-4">
+                        <label for="player-name" class="form-label">玩家名称</label>
+                        <input type="text" id="player-name" class="form-input" placeholder="输入玩家名称">
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit" class="btn-primary">添加</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 确认对话框 -->
+        <div id="confirm-dialog"
+            class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg shadow-lg p-6 w-full max-w-md mx-4">
+                <h2 class="text-xl font-semibold mb-4" id="confirm-title">确认操作</h2>
+                <p class="mb-6" id="confirm-message">确认要执行此操作吗？</p>
+
+                <div class="flex justify-end space-x-2">
+                    <button id="cancel-confirm-btn" class="btn-outline">取消</button>
+                    <button id="confirm-btn" class="btn-danger">确认</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 数据模型
+        let currentRoom = null;
+        let currentSettings = {
+            cardValue: 1,
+            freeCards: 0,
+            specialPrices: {
+                bomb: 5,
+                spring: 10
+            },
+            playerCount: 4
+        };
+
+        // DOM 元素
+        const welcomePage = document.getElementById('welcome-page');
+        const roomPage = document.getElementById('room-page');
+        const settingsPage = document.getElementById('settings-page');
+        const addPlayerDialog = document.getElementById('add-player-dialog');
+        const confirmDialog = document.getElementById('confirm-dialog');
+
+        // 欢迎页面元素
+        const roomNameInput = document.getElementById('room-name');
+        const createRoomBtn = document.getElementById('create-room-btn');
+        const roomIdInput = document.getElementById('room-id');
+        const joinRoomBtn = document.getElementById('join-room-btn');
+
+        // 房间页面元素
+        const roomTitle = document.getElementById('room-title');
+        const roomIdDisplay = document.getElementById('room-id-display');
+        const settingsBtn = document.getElementById('settings-btn');
+        const exitRoomBtn = document.getElementById('exit-room-btn');
+        const addPlayerBtn = document.getElementById('add-player-btn');
+        const playersList = document.getElementById('players-list');
+        const gameNumber = document.getElementById('game-number');
+        const newGameBtn = document.getElementById('new-game-btn');
+        const gameInputs = document.getElementById('game-inputs');
+        const calculateBtn = document.getElementById('calculate-btn');
+        const gameRecords = document.getElementById('game-records');
+
+        // 设置页面元素
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const settingsForm = document.getElementById('settings-form');
+        const cardValueInput = document.getElementById('card-value');
+        const freeCardsInput = document.getElementById('free-cards');
+        const bombPriceInput = document.getElementById('bomb-price');
+        const springPriceInput = document.getElementById('spring-price');
+        const playerCountInput = document.getElementById('player-count');
+
+        // 添加玩家对话框元素
+        const closePlayerDialogBtn = document.getElementById('close-player-dialog-btn');
+        const addPlayerForm = document.getElementById('add-player-form');
+        const playerNameInput = document.getElementById('player-name');
+
+        // 确认对话框元素
+        const confirmTitle = document.getElementById('confirm-title');
+        const confirmMessage = document.getElementById('confirm-message');
+        const cancelConfirmBtn = document.getElementById('cancel-confirm-btn');
+        const confirmBtn = document.getElementById('confirm-btn');
+
+        // 确认操作回调
+        let confirmCallback = null;
+
+        // 生成唯一ID
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+        }
+
+        // 创建新房间
+        function createRoom(roomName) {
+            const roomId = generateId();
+            const room = {
+                roomId,
+                roomName,
+                players: [],
+                settings: { ...currentSettings },
+                gameRecords: [],
+                currentGameIndex: 0
+            };
+
+            // 保存到 localStorage
+            const rooms = JSON.parse(localStorage.getItem('cardGameRooms') || '{}');
+            rooms[roomId] = room;
+            localStorage.setItem('cardGameRooms', JSON.stringify(rooms));
+
+            return room;
+        }
+
+        // 加入房间
+        function joinRoom(roomId) {
+            const rooms = JSON.parse(localStorage.getItem('cardGameRooms') || '{}');
+            return rooms[roomId] || null;
+        }
+
+        // 保存房间数据
+        function saveRoom() {
+            if (!currentRoom) return;
+
+            const rooms = JSON.parse(localStorage.getItem('cardGameRooms') || '{}');
+            rooms[currentRoom.roomId] = currentRoom;
+            localStorage.setItem('cardGameRooms', JSON.stringify(rooms));
+        }
+
+        // 删除房间数据
+        function deleteRoom(roomId) {
+            const rooms = JSON.parse(localStorage.getItem('cardGameRooms') || '{}');
+            delete rooms[roomId];
+            localStorage.setItem('cardGameRooms', JSON.stringify(rooms));
+        }
+
+        // 添加玩家
+        function addPlayer(name) {
+            if (!currentRoom) return;
+
+            const player = {
+                id: generateId(),
+                name,
+                totalScore: 0,
+                gameScores: []
+            };
+
+            currentRoom.players.push(player);
+            saveRoom();
+            renderPlayersList();
+            renderGameInputs();
+        }
+
+        // 删除玩家
+        function deletePlayer(playerId) {
+            if (!currentRoom) return;
+
+            currentRoom.players = currentRoom.players.filter(p => p.id !== playerId);
+            saveRoom();
+            renderPlayersList();
+            renderGameInputs();
+        }
+
+        // 更新玩家名称
+        function updatePlayerName(playerId, newName) {
+            if (!currentRoom) return;
+
+            const player = currentRoom.players.find(p => p.id === playerId);
+            if (player) {
+                player.name = newName;
+                saveRoom();
+                renderPlayersList();
+                renderGameInputs();
+                renderGameRecords();
+            }
+        }
+
+        // 创建新游戏
+        function createNewGame() {
+            if (!currentRoom) return;
+
+            const gameId = currentRoom.gameRecords.length + 1;
+            const game = {
+                gameId,
+                playerRecords: currentRoom.players.map(player => ({
+                    playerId: player.id,
+                    cardsLost: 0,
+                    specialCards: [],
+                    score: 0
+                })),
+                date: new Date().toISOString(),
+                isCalculated: false // 添加标记，用于记录是否已计算得分
+            };
+
+            currentRoom.gameRecords.push(game);
+            currentRoom.currentGameIndex = currentRoom.gameRecords.length - 1;
+            saveRoom();
+
+            gameNumber.textContent = gameId;
+            renderGameInputs();
+            renderGameRecords();
+        }
+
+        // 计算得分
+        function calculateScore() {
+            if (!currentRoom) return;
+
+            const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+            if (!game) return;
+
+            // 检查是否有玩家输入
+            if (currentRoom.players.length === 0) {
+                alert('请先添加玩家！');
+                return;
+            }
+
+            const settings = currentRoom.settings;
+            const cardValue = settings.cardValue || 0;
+            const freeCards = settings.freeCards || 0;
+            const bombPrice = settings.specialPrices.bomb || 0;
+            const springPrice = settings.specialPrices.spring || 0;
+
+            // 重置得分
+            game.playerRecords.forEach(record => {
+                record.score = 0;
+            });
+
+            // 找出赢家（没有输牌的玩家）
+            const winners = game.playerRecords.filter(record => record.cardsLost === 0);
+
+            if (winners.length > 0) {
+                // 统计赢家的炸弹总数和春天数量
+                const winnerBombs = winners.reduce((sum, winner) => {
+                    return sum + winner.specialCards.filter(card => card === 'bomb').length;
+                }, 0);
+
+                // 检查是否有赢家选择了春天
+                const hasWinnerSpring = winners.some(winner => winner.specialCards.includes('spring'));
+
+                // 计算每个输家的支付金额
+                game.playerRecords.forEach(record => {
+                    if (!winners.find(w => w.playerId === record.playerId)) {
+                        // 输家：手牌数*手牌单价+赢家炸弹数*炸弹价格+赢家春天单价
+                        let payment = 0;
+
+                        // 手牌数*手牌单价（减去免费牌数）
+                        if (record.cardsLost > freeCards) {
+                            const payableCards = record.cardsLost - freeCards;
+                            payment += payableCards * cardValue;
+                        }
+
+                        // 赢家炸弹数*炸弹价格
+                        payment += winnerBombs * bombPrice;
+
+                        // 赢家春天单价
+                        if (hasWinnerSpring) {
+                            payment += springPrice;
+                        }
+
+                        record.score = -payment;
+                    }
+                });
+
+                // 计算赢家得分（总和为0）
+                const totalNegativeScore = game.playerRecords.reduce((sum, record) => {
+                    return sum + (record.score < 0 ? Math.abs(record.score) : 0);
+                }, 0);
+
+                if (winners.length > 0) {
+                    const winnerShare = totalNegativeScore / winners.length;
+                    winners.forEach(winner => {
+                        winner.score = winnerShare;
+                    });
+                }
+            }
+
+            // 检查是否已经计算过得分
+            if (!game.isCalculated) {
+                // 第一次计算时，更新玩家总分
+                currentRoom.players.forEach(player => {
+                    const gameScore = game.playerRecords.find(record => record.playerId === player.id)?.score || 0;
+                    player.totalScore += gameScore;
+                    player.gameScores.push(gameScore);
+                });
+
+                // 标记本局已计算得分
+                game.isCalculated = true;
+            }
+
+            saveRoom();
+            renderGameRecords();
+            renderPlayersList();
+        }
+
+        // 重新开局
+        function restartGame() {
+            if (!currentRoom) return;
+
+            // 清空所有玩家的总分和游戏得分
+            currentRoom.players.forEach(player => {
+                player.totalScore = 0;
+                player.gameScores = [];
+            });
+
+            // 清空所有游戏记录
+            currentRoom.gameRecords = [];
+            currentRoom.currentGameIndex = 0;
+
+            // 创建新的第一局
+            createNewGame();
+
+            saveRoom();
+            renderPlayersList();
+            renderGameInputs();
+            renderGameRecords();
+        }
+
+        // 渲染玩家列表
+        function renderPlayersList() {
+            if (!currentRoom) return;
+
+            playersList.innerHTML = '';
+
+            if (currentRoom.players.length === 0) {
+                playersList.innerHTML = '<p class="text-gray-500 text-center py-4">暂无玩家，请添加玩家</p>';
+                return;
+            }
+
+            currentRoom.players.forEach(player => {
+                const playerElement = document.createElement('div');
+                playerElement.className = 'flex justify-between items-center p-3 bg-gray-50 rounded-md';
+                playerElement.innerHTML = `
+          <div class="flex items-center">
+            <div class="font-medium">${player.name}</div>
+            <div class="ml-2 ${player.totalScore >= 0 ? 'badge-success' : 'badge-danger'}">
+              ${player.totalScore >= 0 ? '+' : ''}${player.totalScore.toFixed(1)}
+            </div>
+          </div>
+          <div class="flex space-x-2">
+            <button class="edit-player-btn text-gray-500 hover:text-primary" data-player-id="${player.id}">
+              <i class="fa fa-pencil"></i>
+            </button>
+            <button class="delete-player-btn text-gray-500 hover:text-danger" data-player-id="${player.id}">
+              <i class="fa fa-trash"></i>
+            </button>
+          </div>
+        `;
+
+                playersList.appendChild(playerElement);
+            });
+
+            // 添加事件监听器
+            document.querySelectorAll('.edit-player-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const playerId = btn.getAttribute('data-player-id');
+                    const player = currentRoom.players.find(p => p.id === playerId);
+                    if (player) {
+                        const newName = prompt('请输入新的玩家名称:', player.name);
+                        if (newName && newName.trim()) {
+                            updatePlayerName(playerId, newName.trim());
+                        }
+                    }
+                });
+            });
+
+            document.querySelectorAll('.delete-player-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const playerId = btn.getAttribute('data-player-id');
+                    const player = currentRoom.players.find(p => p.id === playerId);
+                    if (player) {
+                        showConfirmDialog(
+                            '删除玩家',
+                            `确定要删除玩家 "${player.name}" 吗？`,
+                            () => deletePlayer(playerId)
+                        );
+                    }
+                });
+            });
+        }
+
+        // 渲染游戏输入
+        function renderGameInputs() {
+            if (!currentRoom) return;
+
+            const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+            if (!game) return;
+
+            gameInputs.innerHTML = '';
+
+            if (currentRoom.players.length === 0) {
+                gameInputs.innerHTML = '<p class="text-gray-500 text-center py-4">暂无玩家，请添加玩家</p>';
+                return;
+            }
+
+            // 检查是否有玩家选择了春天
+            const hasSpring = game.playerRecords.some(record => record.specialCards.includes('spring'));
+            const springPlayerId = hasSpring ? game.playerRecords.find(record => record.specialCards.includes('spring')).playerId : null;
+
+            // 创建网格布局
+            const gridContainer = document.createElement('div');
+            gridContainer.className = 'grid grid-cols-4 gap-4';
+
+            // 创建表头行
+            const headerRow = document.createElement('div');
+            headerRow.className = 'contents';
+
+            currentRoom.players.forEach(player => {
+                const headerCell = document.createElement('div');
+                headerCell.className = 'p-2 text-sm font-medium text-center bg-gray-100 rounded-t-md whitespace-nowrap overflow-hidden text-ellipsis';
+                headerCell.style.maxWidth = '80px';
+                headerCell.style.textAlign = 'center';
+                headerCell.style.margin = '0 auto';
+                headerCell.textContent = player.name;
+                headerRow.appendChild(headerCell);
+            });
+
+            gridContainer.appendChild(headerRow);
+
+            // 创建输牌数量行
+            const cardsLostRow = document.createElement('div');
+            cardsLostRow.className = 'contents';
+
+            currentRoom.players.forEach(player => {
+                const playerRecord = game.playerRecords.find(record => record.playerId === player.id);
+                if (!playerRecord) return;
+
+                // 如果有玩家选择了春天，且当前玩家不是春天玩家，则禁用输入
+                const isDisabled = hasSpring && player.id !== springPlayerId;
+
+                const cell = document.createElement('div');
+                cell.className = 'p-2';
+                cell.innerHTML = `
+          <label class="form-label text-xs text-center block mb-0.5">手牌数</label>
+          <input type="number" class="form-input cards-lost-input text-center text-sm py-1 ${isDisabled ? 'bg-gray-100 cursor-not-allowed' : ''}" 
+                 data-player-id="${player.id}" value="${playerRecord.cardsLost}" min="0" ${isDisabled ? 'disabled' : ''}>
+        `;
+                cardsLostRow.appendChild(cell);
+            });
+
+            gridContainer.appendChild(cardsLostRow);
+
+            // 创建炸弹行
+            const bombRow = document.createElement('div');
+            bombRow.className = 'contents';
+
+            currentRoom.players.forEach(player => {
+                const playerRecord = game.playerRecords.find(record => record.playerId === player.id);
+                if (!playerRecord) return;
+
+                const cell = document.createElement('div');
+                cell.className = 'p-2';
+                cell.innerHTML = `
+          <label class="form-label text-xs text-center block mb-0.5">炸弹数</label>
+          <input type="number" class="bomb-count-input form-input text-center text-sm py-1" 
+                 data-player-id="${player.id}" min="0" value="${playerRecord.specialCards.filter(card => card === 'bomb').length}">
+        `;
+                bombRow.appendChild(cell);
+            });
+
+            gridContainer.appendChild(bombRow);
+
+            // 创建春天行
+            const springRow = document.createElement('div');
+            springRow.className = 'contents';
+
+            currentRoom.players.forEach(player => {
+                const playerRecord = game.playerRecords.find(record => record.playerId === player.id);
+                if (!playerRecord) return;
+
+                const cell = document.createElement('div');
+                cell.className = 'p-2';
+                cell.innerHTML = `
+          <label class="form-label text-xs text-center block mb-0.5">春天</label>
+          <div class="flex justify-center">
+            <button class="spring-btn w-full py-0.5 text-sm ${playerRecord.specialCards.includes('spring') ? 'bg-green-100 border-green-300' : 'bg-white'} border rounded-md" 
+                    data-player-id="${player.id}">
+              ${playerRecord.specialCards.includes('spring') ? '√' : '×'}
+            </button>
+          </div>
+        `;
+                springRow.appendChild(cell);
+            });
+
+            gridContainer.appendChild(springRow);
+
+            // 创建特殊牌种显示行
+            const specialCardsRow = document.createElement('div');
+            specialCardsRow.className = 'contents';
+
+            currentRoom.players.forEach(player => {
+                const playerRecord = game.playerRecords.find(record => record.playerId === player.id);
+                if (!playerRecord) return;
+
+                const cell = document.createElement('div');
+                cell.className = 'p-2 pb-4';
+                cell.innerHTML = `
+          <div class="special-cards-container text-center text-xs" data-player-id="${player.id}">
+            ${renderSpecialCards(playerRecord.specialCards, player.id)}
+          </div>
+        `;
+                specialCardsRow.appendChild(cell);
+            });
+
+            gridContainer.appendChild(specialCardsRow);
+
+            gameInputs.appendChild(gridContainer);
+
+            // 添加事件监听器
+            document.querySelectorAll('.cards-lost-input').forEach(input => {
+                input.addEventListener('change', () => {
+                    const playerId = input.getAttribute('data-player-id');
+                    const value = parseInt(input.value) || 0;
+
+                    const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+                    const record = game.playerRecords.find(r => r.playerId === playerId);
+                    if (record) {
+                        record.cardsLost = value;
+                        saveRoom();
+                    }
+                });
+            });
+
+            // 炸弹数量输入框事件
+            document.querySelectorAll('.bomb-count-input').forEach(input => {
+                input.addEventListener('change', () => {
+                    const playerId = input.getAttribute('data-player-id');
+                    const value = parseInt(input.value) || 0;
+
+                    const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+                    const record = game.playerRecords.find(r => r.playerId === playerId);
+                    if (record) {
+                        // 获取当前炸弹数量
+                        const currentBombs = record.specialCards.filter(card => card === 'bomb').length;
+
+                        if (value > currentBombs) {
+                            // 增加炸弹
+                            for (let i = 0; i < value - currentBombs; i++) {
+                                record.specialCards.push('bomb');
+                            }
+                        } else if (value < currentBombs) {
+                            // 减少炸弹
+                            const bombsToRemove = currentBombs - value;
+                            for (let i = 0; i < bombsToRemove; i++) {
+                                const bombIndex = record.specialCards.indexOf('bomb');
+                                if (bombIndex !== -1) {
+                                    record.specialCards.splice(bombIndex, 1);
+                                }
+                            }
+                        }
+
+                        saveRoom();
+
+                        // 更新特殊牌种显示
+                        const container = document.querySelector(`.special-cards-container[data-player-id="${playerId}"]`);
+                        container.innerHTML = renderSpecialCards(record.specialCards, playerId);
+                    }
+                });
+            });
+
+            // 春天按钮事件
+            document.querySelectorAll('.spring-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const playerId = btn.getAttribute('data-player-id');
+
+                    const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+                    const record = game.playerRecords.find(r => r.playerId === playerId);
+                    if (record) {
+                        if (record.specialCards.includes('spring')) {
+                            // 移除春天
+                            record.specialCards = record.specialCards.filter(card => card !== 'spring');
+                            btn.textContent = '×';
+                            btn.classList.remove('bg-green-100', 'border-green-300');
+
+                            // 启用其他玩家的手牌输入
+                            document.querySelectorAll('.cards-lost-input').forEach(input => {
+                                if (input.getAttribute('data-player-id') !== playerId) {
+                                    input.disabled = false;
+                                    input.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                                }
+                            });
+                        } else {
+                            // 添加春天
+                            record.specialCards.push('spring');
+                            btn.textContent = '√';
+                            btn.classList.add('bg-green-100', 'border-green-300');
+
+                            // 禁用其他玩家的手牌输入
+                            document.querySelectorAll('.cards-lost-input').forEach(input => {
+                                if (input.getAttribute('data-player-id') !== playerId) {
+                                    input.disabled = true;
+                                    input.classList.add('bg-gray-100', 'cursor-not-allowed');
+                                }
+                            });
+                        }
+
+                        saveRoom();
+
+                        // 更新特殊牌种显示
+                        const container = document.querySelector(`.special-cards-container[data-player-id="${playerId}"]`);
+                        container.innerHTML = renderSpecialCards(record.specialCards, playerId);
+                    }
+                });
+            });
+        }
+
+        // 渲染特殊牌种
+        function renderSpecialCards(specialCards, playerId) {
+            if (!specialCards || specialCards.length === 0) {
+                return '<span class="text-gray-400 text-sm">无特殊牌种</span>';
+            }
+
+            let html = '';
+            const bombCount = specialCards.filter(card => card === 'bomb').length;
+            if (bombCount > 0) {
+                html += `<span class="badge bg-yellow-100 text-yellow-800 mr-1">炸弹 x${bombCount}</span>`;
+            }
+
+            if (specialCards.includes('spring')) {
+                html += '<span class="badge bg-green-100 text-green-800 mr-1">春天</span>';
+            }
+
+            html += `<button class="clear-special-cards text-xs text-gray-500 hover:text-danger px-1 py-0" data-player-id="${playerId}">
+                <i class="fa fa-times-circle"></i> 清
+              </button>`;
+
+            // 添加清除按钮事件监听器
+            setTimeout(() => {
+                const clearBtn = document.querySelector(`.clear-special-cards[data-player-id="${playerId}"]`);
+                if (clearBtn) {
+                    clearBtn.addEventListener('click', () => {
+                        const game = currentRoom.gameRecords[currentRoom.currentGameIndex];
+                        const record = game.playerRecords.find(r => r.playerId === playerId);
+                        if (record) {
+                            // 检查是否有春天被清除
+                            const hadSpring = record.specialCards.includes('spring');
+
+                            // 清空特殊牌种
+                            record.specialCards = [];
+
+                            // 重置炸弹数量输入框
+                            const bombInput = document.querySelector(`.bomb-count-input[data-player-id="${playerId}"]`);
+                            if (bombInput) {
+                                bombInput.value = '0';
+                            }
+
+                            // 重置春天按钮
+                            const springBtn = document.querySelector(`.spring-btn[data-player-id="${playerId}"]`);
+                            if (springBtn) {
+                                springBtn.textContent = '×';
+                                springBtn.classList.remove('bg-green-100', 'border-green-300');
+                            }
+
+                            // 如果清除了春天，启用其他玩家的手牌输入
+                            if (hadSpring) {
+                                document.querySelectorAll('.cards-lost-input').forEach(input => {
+                                    input.disabled = false;
+                                    input.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                                });
+                            }
+
+                            saveRoom();
+
+                            // 更新UI
+                            const container = document.querySelector(`.special-cards-container[data-player-id="${playerId}"]`);
+                            container.innerHTML = renderSpecialCards(record.specialCards, playerId);
+                        }
+                    });
+                }
+            }, 0);
+
+            return html;
+        }
+
+        // 渲染游戏记录
+        function renderGameRecords() {
+            if (!currentRoom) return;
+
+            gameRecords.innerHTML = '';
+
+            if (currentRoom.gameRecords.length === 0) {
+                gameRecords.innerHTML = '<p class="text-gray-500 text-center py-4">暂无游戏记录</p>';
+                return;
+            }
+
+            // 创建表格
+            const table = document.createElement('div');
+            table.className = 'overflow-x-auto';
+
+            let tableHTML = `
+        <table class="min-w-full bg-white border border-gray-200">
+          <thead>
+            <tr class="bg-gray-100">
+              <th class="px-4 py-2 border border-gray-200 text-left">牌局</th>
+      `;
+
+            // 添加玩家列
+            currentRoom.players.forEach(player => {
+                tableHTML += `<th class="px-4 py-2 border border-gray-200 text-left">${player.name}</th>`;
+            });
+
+            tableHTML += `
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+            // 按游戏ID正序排列
+            const sortedGames = [...currentRoom.gameRecords].sort((a, b) => a.gameId - b.gameId);
+
+            sortedGames.forEach(game => {
+                const gameDate = new Date(game.date).toLocaleString();
+
+                tableHTML += `
+          <tr class="${game.gameId === currentRoom.gameRecords[currentRoom.currentGameIndex].gameId ? 'bg-blue-50' : ''}">
+            <td class="px-4 py-2 border border-gray-200">
+              <div class="font-medium">第 ${game.gameId} 局</div>
+              <div class="text-xs text-gray-500">${gameDate}</div>
+            </td>
+        `;
+
+                currentRoom.players.forEach(player => {
+                    const record = game.playerRecords.find(r => r.playerId === player.id);
+                    if (!record) {
+                        tableHTML += `<td class="px-4 py-2 border border-gray-200">-</td>`;
+                        return;
+                    }
+
+                    const bombCount = record.specialCards.filter(card => card === 'bomb').length;
+                    const hasSpring = record.specialCards.includes('spring');
+
+                    let details = `手牌: ${record.cardsLost}`;
+                    if (bombCount > 0) details += `, 炸弹: ${bombCount}`;
+                    if (hasSpring) details += ', 春天';
+
+                    tableHTML += `
+            <td class="px-4 py-2 border border-gray-200">
+              <div class="text-sm">${details}</div>
+              <div class="font-medium ${record.score >= 0 ? 'text-green-600' : 'text-red-600'}">
+                ${record.score >= 0 ? '+' : ''}${record.score.toFixed(1)}
+              </div>
+            </td>
+          `;
+                });
+
+                tableHTML += `</tr>`;
+            });
+
+            tableHTML += `
+          </tbody>
+        </table>
+      `;
+
+            table.innerHTML = tableHTML;
+            gameRecords.appendChild(table);
+        }
+
+        // 显示确认对话框
+        function showConfirmDialog(title, message, callback) {
+            confirmTitle.textContent = title;
+            confirmMessage.textContent = message;
+            confirmCallback = callback;
+            confirmDialog.classList.remove('hidden');
+        }
+
+        // 隐藏确认对话框
+        function hideConfirmDialog() {
+            confirmDialog.classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        // 切换到房间页面
+        function switchToRoomPage(room) {
+            currentRoom = room;
+
+            roomTitle.textContent = room.roomName;
+            roomIdDisplay.textContent = room.roomId;
+
+            if (room.gameRecords.length > 0) {
+                gameNumber.textContent = room.gameRecords[currentRoom.currentGameIndex].gameId;
+            } else {
+                gameNumber.textContent = '1';
+            }
+
+            renderPlayersList();
+            renderGameInputs();
+            renderGameRecords();
+
+            welcomePage.classList.add('hidden');
+            roomPage.classList.remove('hidden');
+        }
+
+        // 切换到欢迎页面
+        function switchToWelcomePage() {
+            currentRoom = null;
+            roomPage.classList.add('hidden');
+            welcomePage.classList.remove('hidden');
+        }
+
+        // 初始化设置表单
+        function initSettingsForm() {
+            if (!currentRoom) return;
+
+            const settings = currentRoom.settings;
+            cardValueInput.value = settings.cardValue || '';
+            freeCardsInput.value = settings.freeCards || 0;
+            bombPriceInput.value = settings.specialPrices.bomb || 0;
+            springPriceInput.value = settings.specialPrices.spring || 0;
+            playerCountInput.value = settings.playerCount || 4;
+        }
+
+        // 事件监听器
+
+        // 创建房间
+        createRoomBtn.addEventListener('click', () => {
+            const roomName = roomNameInput.value.trim();
+            if (!roomName) {
+                alert('请输入房间名称');
+                return;
+            }
+
+            const room = createRoom(roomName);
+            switchToRoomPage(room);
+        });
+
+        // 加入房间
+        joinRoomBtn.addEventListener('click', () => {
+            const roomId = roomIdInput.value.trim();
+            if (!roomId) {
+                alert('请输入房间ID');
+                return;
+            }
+
+            const room = joinRoom(roomId);
+            if (!room) {
+                alert('房间不存在');
+                return;
+            }
+
+            switchToRoomPage(room);
+        });
+
+        // 打开设置页面
+        settingsBtn.addEventListener('click', () => {
+            initSettingsForm();
+            settingsPage.classList.remove('hidden');
+        });
+
+        // 关闭设置页面
+        closeSettingsBtn.addEventListener('click', () => {
+            settingsPage.classList.add('hidden');
+        });
+
+        // 保存设置
+        settingsForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            if (!currentRoom) return;
+
+            currentRoom.settings = {
+                cardValue: parseFloat(cardValueInput.value) || null,
+                freeCards: parseInt(freeCardsInput.value) || 0,
+                specialPrices: {
+                    bomb: parseFloat(bombPriceInput.value) || 0,
+                    spring: parseFloat(springPriceInput.value) || 0
+                },
+                playerCount: parseInt(playerCountInput.value) || 4
+            };
+
+            saveRoom();
+            settingsPage.classList.add('hidden');
+        });
+
+        // 退出房间
+        exitRoomBtn.addEventListener('click', () => {
+            showConfirmDialog(
+                '退出房间',
+                '确定要退出房间吗？所有数据将被保存。',
+                () => {
+                    switchToWelcomePage();
+                }
+            );
+        });
+
+        // 打开添加玩家对话框
+        addPlayerBtn.addEventListener('click', () => {
+            playerNameInput.value = '';
+            addPlayerDialog.classList.remove('hidden');
+        });
+
+        // 关闭添加玩家对话框
+        closePlayerDialogBtn.addEventListener('click', () => {
+            addPlayerDialog.classList.add('hidden');
+        });
+
+        // 添加玩家
+        addPlayerForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const playerName = playerNameInput.value.trim();
+            if (!playerName) {
+                alert('请输入玩家名称');
+                return;
+            }
+
+            addPlayer(playerName);
+            addPlayerDialog.classList.add('hidden');
+        });
+
+        // 新游戏
+        newGameBtn.addEventListener('click', () => {
+            // 检查当前游戏是否已计算得分
+            if (currentRoom && currentRoom.gameRecords.length > 0) {
+                const currentGame = currentRoom.gameRecords[currentRoom.currentGameIndex];
+                if (currentGame && !currentGame.isCalculated) {
+                    alert('当前牌局尚未计算得分，请先计算得分后再开始新牌局！');
+                    return;
+                }
+            }
+            createNewGame();
+        });
+
+        // 计算得分
+        calculateBtn.addEventListener('click', () => {
+            calculateScore();
+        });
+
+        // 重新开局按钮
+        const restartGameBtn = document.getElementById('restart-game-btn');
+        restartGameBtn.addEventListener('click', () => {
+            showConfirmDialog(
+                '重新开局',
+                '确定要重新开局吗？所有游戏记录将被清空，玩家将被保留。',
+                restartGame
+            );
+        });
+
+        // 确认对话框按钮
+        cancelConfirmBtn.addEventListener('click', hideConfirmDialog);
+        confirmBtn.addEventListener('click', () => {
+            if (confirmCallback) {
+                confirmCallback();
+            }
+            hideConfirmDialog();
+        });
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检查是否有上次的房间
+            const lastRoomId = localStorage.getItem('lastCardGameRoomId');
+            if (lastRoomId) {
+                const room = joinRoom(lastRoomId);
+                if (room) {
+                    switchToRoomPage(room);
+                }
+            }
+        });
+
+        // 页面卸载前保存最后访问的房间
+        window.addEventListener('beforeunload', () => {
+            if (currentRoom) {
+                localStorage.setItem('lastCardGameRoomId', currentRoom.roomId);
+            }
+        });
+    </script>
+</body>
+
+</html>

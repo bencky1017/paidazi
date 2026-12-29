@@ -68,6 +68,7 @@ async function refresh(){
   if(!busy&&r===old){
    status();
    if(!data.same&&data.rev>r.rev){
+    if(old.me!==null&&data.me===null){leave();notify('已退出房间并解除绑定');return}
     r=data;render();
     if(dlg.open)notify('房间已更新，请重新打开表单后操作');
    }
@@ -91,6 +92,7 @@ async function send(action,payload={},expected=0,room=r?.code||''){
  let failed=false;
  try{
   const data=await api(action,payload,expected,room);
+  if(action==='quit'){leave();notify('已退出房间并解除绑定');return}
   const first=!r;r=data;dlg.close();picker.close();
 
   history.replaceState(null,'','#'+r.code);render();
@@ -98,7 +100,7 @@ async function send(action,payload={},expected=0,room=r?.code||''){
   if(['rename','kick','delete','clear'].includes(action))notify(({rename:'昵称已修改',kick:'已移除玩家',delete:'已删除该局并更新总分',clear:'已清空全部记录'})[action]);
   if(action==='score')notify('已记录第 '+r.history.length+' 局');
  }catch(e){failed=true;if(e.message.includes('已被移出'))leave();notify(e.message)}
- finally{busy=false;document.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false);if(failed)refresh()}
+ finally{busy=false;document.querySelectorAll('button[type=submit]').forEach(b=>b.disabled=false);if(failed||!r)refresh()}
 }
 function rulesText(c,n){
  return (c.mode==='poker'?`${c.decks} 副 · 去 ${c.removed} 张 · 每人最多 ${cap(c,n)} 张 · 每张 ${money(c.price)} · 免 ${c.free} 张`:`麻将 · 底分 ${money(c.base)}`)
@@ -138,7 +140,8 @@ function render(){
  <div class="seats">${r.players.map((p,i)=>`<div class="seat ${i===r.me?'mine':''}"><span class="nick" title="${esc(p.name)}">${esc(p.name)}</span>${i===r.me?'<small>我</small>':p.taken?'':'<small>待领</small>'}<span class="score">${signed(totals.get(p.id)||0)}</span></div>`).join('')}</div>
  <div class="muted">${rulesText(r.rules,n)}</div>${n<2?btn('add','添加第 2 位玩家开始记账','primary wide'):btn('score','＋ 记录第 '+(r.history.length+1)+' 局','primary wide')}</section>
  <section class="box ledger"><div class="line"><h3>对局记录 <small>${r.history.length} 局</small></h3>${r.history.length&&r.me===0?btn('clear','清空记录','link loss'):''}</div>
- ${r.history.map(record).reverse().join('')||'<p class="muted bar">暂无对局，记下第一局后可在这里查看明细。</p>'}</section>`);
+ ${r.history.map(record).reverse().join('')||'<p class="muted bar">暂无对局，记下第一局后可在这里查看明细。</p>'}</section>
+ <div class="line bar"><small>返回大厅会保留座位绑定</small>${btn('quit','退出房间','compact loss')}</div>`);
 }
 function modal(id,title,body,ok){
  version=r?.rev;
@@ -149,13 +152,13 @@ function help(){
  modal('guide','记账帮助',`<h3>入座和邀请</h3><p>创建后点“邀请牌友”复制链接。一个人可先添加全桌玩家，其他人加入时认领。所有座位都参与计分，未绑定也可代记。不要添加旁观者。绑定保存在当前浏览器，清除网站数据或换设备会失去原座位。</p>
  <h3>设置与计分</h3><p>入座后点右上角“设置”。每副 54 张，开启去牌后填总共拿掉的张数。手牌上限是剩余总张数除以座位数向上取整。点击余牌按钮选张数，加分项可点中间的次数直接选择，或用两侧的加减按钮调整。每位输家按扣除免计张数后的张数 × 单价，再加各项单价 × 次数支付。</p>
  <p>麻将按底分 × 倍数加额外项目。自摸可全填 1，点炮时其他人填 0，零倍免付。可自定义加分项。多人赢牌或其他算法请选择手动输赢，赢填正数，输填负数，合计为零。</p>
- <h3>同步与纠错</h3><p>每局保存当时的规则。入座者可记账、改规则、修改自己的昵称。展开记录后，记录人或房主可以删除该局。房主可清空记录，在管理玩家中可以改自己的昵称、移除其他玩家。移除后原浏览器身份无法再加入，历史保留。多人同时操作以先提交为准，收到更新请重新核对。仅向信任的牌友分享房间号。计分最多两位小数。</p>`);
+ <h3>退出与解绑</h3><p>返回大厅保留绑定。点对局记录下方的「退出房间」可解除绑定，之后可凭房间号重新加入。原座位保留分数并继续参与计分，不再参与时请房主移除。房主退出后由下一位已绑定的玩家接任，若无人绑定则由下次入座的人接任。</p><h3>同步与纠错</h3><p>每局保存当时的规则。入座者可记账、改规则、修改自己的昵称。展开记录后，记录人或房主可以删除该局。房主可清空记录，在管理玩家中可以改自己的昵称、移除其他玩家。移除后原浏览器身份无法再加入，历史保留。多人同时操作以先提交为准，收到更新请重新核对。仅向信任的牌友分享房间号。计分最多两位小数。</p>`);
 }
 const num=(key,label,v,max=999999.99,step=.01,min=0)=>`<label>${label}<input type="number" required name="${key}" min="${min}" step="${step}" max="${max}" value="${v}"></label>`;
 function settings(){
  const c=config,p=c.mode==='poker';
  modal('rulesForm','房间设置',modes(c.mode)+(p?`<div class="fields">${num('decks','扑克牌副数',c.decks,10,1,1)}${num('free','免计张数',c.free,540,1)}${num('price','每张单价',money(c.price))}
- <div><label><input class="check" type="checkbox" name="cut" ${c.removed?'checked':''}> 去牌（总张数）</label><input type="number" min="0" max="539" step="1" required name="removed" value="${c.removed}" ${c.removed?'':'disabled'}></div></div><p id="limit" class="muted"></p>`:num('base','麻将底分',money(c.base)))+
+ <div class="cutField"><label><span id="cutTitle">去牌张数</span><input type="checkbox" role="switch" name="cut" ${c.removed?'checked':''}></label><input aria-labelledby="cutTitle" type="number" min="0" max="539" step="1" required name="removed" value="${c.removed}" ${c.removed?'':'disabled'}></div></div><p id="limit" class="muted"></p>`:num('base','麻将底分',money(c.base)))+
  `<div class="line bar"><h3>加分项 · 每次单价</h3>${btn('more','＋ 自定义','compact')}</div><div id="extras">${specials(c).map(it=>extraField(it)).join('')}</div>
  <small>修改只对之后的对局生效。</small>`,'保存设置');limit();
 }
@@ -238,6 +241,12 @@ document.addEventListener('click',async e=>{
   case 'help':help();break;
   case 'resume':send('read',{},0,i);break;
   case 'leave':leave();break;
+  case 'quit':{
+   const next=r.players.find((p,j)=>j!==r.me&&p.taken);
+   const transfer=r.me===0?(next?'房主将转给「'+esc(next.name)+'」。':'下一位入座的玩家将成为房主。'):'';
+   modal('quitForm','退出房间 '+r.code+'？','<p>将解除你与「'+esc(r.players[r.me].name)+'」的绑定，并从已加入列表移除此房间。</p><p>座位和分数保留，其他人可以认领。'+transfer+'</p><div class="tip">重新加入需要房间号或邀请链接。临时离开请点「返回大厅」。</div>','确认退出');
+   break;
+  }
   case 'copy':
    try{await navigator.clipboard.writeText(location.href);notify('邀请链接已复制')}catch{prompt('复制邀请链接',location.href)}break;
   case 'seat':modal('seat','认领座位',`确认绑定为「${esc(r.players[i].name)}」？<input type="hidden" name="seat" value="${i}">`,'确认绑定');break;
@@ -292,6 +301,7 @@ document.addEventListener('submit',e=>{
   case 'rulesForm':send('rules',readConfig(),version);break;
   case 'scoreForm':send('score',draft,version);break;
   case 'renameForm':send('rename',data,version);break;
+  case 'quitForm':send('quit',{},version);break;
   case 'kickForm':send('kick',data,version);break;
   case 'deleteForm':send('delete',data,version);break;
   case 'clearForm':send('clear',data,version);break;

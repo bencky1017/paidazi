@@ -119,6 +119,10 @@ begin
     me:=idx;
     r.players:=jsonb_set(r.players,array[idx::text],(r.players->idx)||jsonb_build_object('owner',identity_hash,'joined',now()));
    end if;
+  elsif action='quit' then
+   -- Release just this identity. Keep the seat, ID and all scores.
+   r.players:=jsonb_set(r.players,array[me::text],(r.players->me)-'owner'-'joined');
+   me:=null;
   elsif action='kick' then
    if me<>0 then raise exception '仅房主可移除玩家'; end if;
    idx:=(payload->>'index')::int;
@@ -193,6 +197,15 @@ begin
    if payload->>'confirm' is distinct from r.code then raise exception '请核对房间号'; end if;
    r.history:='[]'::jsonb;
   else raise exception '操作无效'; end if;
+  -- Seat zero carries host privileges. Historical rounds have their own seat order.
+  if action in ('quit','bind') and not (r.players->0 ? 'owner') then
+   select ord-1 into idx from jsonb_array_elements(r.players) with ordinality a(p,ord)
+    where p ? 'owner' order by ord limit 1;
+   if idx is not null then
+    r.players:=jsonb_build_array(r.players->idx)||(r.players-idx);
+    if action='bind' then me:=0; end if;
+   end if;
+  end if;
   r.rev:=r.rev+1;
   update public.game_poker_rooms set rev=r.rev,blocked=r.blocked,players=r.players,rules=r.rules,history=r.history where code=r.code;
  end if;

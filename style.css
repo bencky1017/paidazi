@@ -38,3 +38,14 @@
 .moreCounts{border:0;padding-bottom:0}
 .moreCounts summary{color:#12634e;font-size:14px;padding:5px 0 12px}
 .moreCounts .numbers{max-height:40dvh;overflow:auto}
+
+#rulesForm .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cutField{margin-bottom:16px}
+.cutField label{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;cursor:pointer}
+.cutField [role=switch]{appearance:none;flex:none;width:34px;height:20px;padding:3px;margin:0;border:0;border-radius:12px;background:#aab9b2;cursor:pointer}
+.cutField [role=switch]::before{content:"";display:block;width:14px;height:14px;border-radius:50%;background:white;box-shadow:0 1px 3px #16312a33}
+.cutField [role=switch]:checked{background:#12634e}
+.cutField [role=switch]:checked::before{transform:translateX(14px)}
+.cutField [role=switch]:focus-visible{outline:2px solid #12634e;outline-offset:2px}
+.cutField input[type=number]{display:block}
+.cutField input:disabled{background:#f1f3ef;color:#73847c;opacity:1}
